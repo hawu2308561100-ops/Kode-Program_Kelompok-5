@@ -1,0 +1,14 @@
+{
+  "name": "galon-forecast-demo",
+  "version": "1.0.0",
+  "description": "Demo interaktif peramalan permintaan galon isi ulang dengan Exponential Smoothing (Holt-Winters, Holt linear, SES, naive musiman).",
+  "main": "js/model.js",
+  "scripts": {
+    "test": "node --test",
+    "start": "python3 -m http.server 8000"
+  },
+  "keywords": ["exponential-smoothing", "holt-winters", "time-series", "forecasting", "demo"],
+  "author": "Jeremy Stevano Hawu",
+  "license": "MIT",
+  "engines": { "node": ">=18" }
+}

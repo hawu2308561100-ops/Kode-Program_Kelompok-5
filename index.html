@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="description" content="Demo interaktif peramalan permintaan galon isi ulang memakai Exponential Smoothing">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Demo Peramalan Galon Isi Ulang: Exponential Smoothing</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main>
+  <h1>Demo Peramalan Permintaan Galon Isi Ulang</h1>
+  <p class="lead">Exponential Smoothing dengan beberapa model. Atur model, parameter, horizon, dan skenario, atau masukkan data Anda sendiri.</p>
+
+  <!-- 1. DATA -->
+  <section class="card">
+    <h2>1. Data</h2>
+    <div class="row">
+      <div>
+        <label for="src">Sumber data</label>
+        <select id="src">
+          <option value="default">Data bawaan (simulasi, Jan 2023 - Des 2025)</option>
+          <option value="custom">Data sendiri</option>
+        </select>
+      </div>
+      <div>
+        <label for="sy">Tahun awal data sendiri</label>
+        <input id="sy" type="number" min="1900" max="2100" value="2023">
+      </div>
+      <div>
+        <label for="sm">Bulan awal data sendiri</label>
+        <select id="sm"></select>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div>
+        <label for="raw">Tempel nilai, satu per baris. Jika satu baris berisi beberapa kolom, nilai terakhir yang dipakai</label>
+        <textarea id="raw" placeholder="2983&#10;3058&#10;3035&#10;..."></textarea>
+      </div>
+      <div>
+        <label for="file">Atau unggah berkas CSV/TXT</label>
+        <input id="file" type="file" accept=".csv,.txt,text/csv,text/plain">
+        <p class="note">Ambil nilai terakhir setiap baris. Baris yang tidak berisi angka (misalnya judul kolom) dilewati. Gunakan titik sebagai desimal.</p>
+      </div>
+    </div>
+    <div class="btns">
+      <button id="apply">Terapkan data sendiri</button>
+      <button id="resetdata" class="secondary">Kembali ke data bawaan</button>
+    </div>
+    <p class="note" id="dstatus"></p>
+  </section>
+
+  <!-- 2. MODEL -->
+  <section class="card">
+    <h2>2. Model dan parameter</h2>
+    <div class="row">
+      <div>
+        <label for="model">Model</label>
+        <select id="model">
+          <option value="hw">Holt-Winters aditif (tren + musiman)</option>
+          <option value="holt">Holt linear (tren, tanpa musiman)</option>
+          <option value="ses">Single exponential smoothing (level saja)</option>
+          <option value="naive">Naive musiman (nilai tahun lalu)</option>
+        </select>
+      </div>
+      <div>
+        <label for="h">Horizon ramalan <output id="ho"></output></label>
+        <input id="h" type="range" min="1" max="12" step="1">
+      </div>
+      <div>
+        <label for="pct">Skenario penyesuaian ramalan <output id="po"></output></label>
+        <input id="pct" type="range" min="-30" max="30" step="1">
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div><label for="a">alpha (level) <output id="ao"></output></label><input id="a" type="range" min="0.05" max="0.95" step="0.05"></div>
+      <div><label for="b">beta (tren) <output id="bo"></output></label><input id="b" type="range" min="0.05" max="0.95" step="0.05"></div>
+      <div><label for="g">gamma (musiman) <output id="go"></output></label><input id="g" type="range" min="0.05" max="0.95" step="0.05"></div>
+    </div>
+    <div class="btns">
+      <button id="best">Cari parameter terbaik untuk model ini</button>
+      <button id="reset" class="secondary">Kembali ke parameter default</button>
+      <span class="note" id="gridinfo"></span>
+    </div>
+    <div class="metrics">
+      <div class="metric"><div class="k">MAE data uji (galon)</div><div class="v" id="mae">-</div></div>
+      <div class="metric"><div class="k">RMSE data uji (galon)</div><div class="v" id="rmse">-</div></div>
+      <div class="metric"><div class="k">MAPE data uji (%)</div><div class="v" id="mape">-</div></div>
+      <div class="metric"><div class="k">SSE data latih</div><div class="v" id="sse">-</div></div>
+    </div>
+    <p class="warn hidden" id="evalwarn"></p>
+  </section>
+
+  <!-- 3. HASIL -->
+  <section class="card">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="fc" aria-selected="true">Grafik ramalan</button>
+      <button class="tab" role="tab" data-tab="comp" aria-selected="false">Komponen</button>
+      <button class="tab" role="tab" data-tab="res" aria-selected="false">Residual</button>
+      <button class="tab" role="tab" data-tab="cmp" aria-selected="false">Bandingkan model</button>
+    </div>
+
+    <div id="tab-fc">
+      <div id="chart"></div>
+      <div class="legend">
+        <span style="--c:var(--accent)">Aktual</span>
+        <span class="dash" style="--c:var(--accent2)">Fitted</span>
+        <span style="--c:var(--accent3)">Ramalan</span>
+      </div>
+      <p class="note" id="splitnote"></p>
+    </div>
+
+    <div id="tab-comp" class="hidden">
+      <div class="mini" id="comp"></div>
+      <p class="note" id="compnote"></p>
+    </div>
+
+    <div id="tab-res" class="hidden">
+      <div id="resid"></div>
+      <p class="note">Residual = nilai aktual dikurangi nilai fitted model yang dipilih. Batang di atas nol berarti model meremehkan, di bawah nol berarti melebihkan.</p>
+    </div>
+
+    <div id="tab-cmp" class="hidden">
+      <div class="btns" style="margin-top:0">
+        <button id="runcmp">Hitung perbandingan semua model</button>
+        <span class="note">Setiap model memakai parameter terbaiknya sendiri, dicari pada data latih.</span>
+      </div>
+      <div class="scroll" style="margin-top:12px"><table id="cmptable"></table></div>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Ramalan</h2>
+      <div class="scroll"><table id="fc"></table></div>
+    </section>
+    <section class="card">
+      <h2>Ramalan vs aktual (data uji)</h2>
+      <div class="scroll"><table id="tt"></table></div>
+    </section>
+  </div>
+
+  <p class="note">Perhitungan sama dengan implementasi Python pada laporan UAS: Holt-Winters dengan inisialisasi klasik dari dua tahun pertama, dan grid search yang meminimalkan SSE data latih. Data uji adalah enam bulan terakhir.</p>
+</main>
+
+<script src="js/model.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
